@@ -1,21 +1,35 @@
 # VivaAI
 
+<img width="1920" height="1200" alt="image" src="https://github.com/user-attachments/assets/3c0dea39-f8a5-4473-9048-9288c94f6932" />
+<img width="832" height="553" alt="image" src="https://github.com/user-attachments/assets/f48e010a-58c2-4c78-82ff-741dd0216257" />
+<img width="773" height="202" alt="image" src="https://github.com/user-attachments/assets/9b7f5d55-398f-4dc4-9530-6cd6bd4daa25" />
+
+
+
+
 **Version 0.0.7alpha** (early development: expect rough edges)
 
-A Linux-first Python popup assistant that routes requests between three local LM Studio models:
+A Linux-first Python popup assistant that routes requests between three local LM Studio models depending on the prompt:
 
-- **Runner** — default model, lightweight answers and request classification.
+- **Runner** — default model, lightweight quick answers and model switching.
 - **Basic** — general-purpose tasks and moderate reasoning.
-- **Deep** — advanced coding, complex reasoning, and vision-capable models.
+- **Deep** — coding, complex reasoning, and vision-capable models. ###### ***(assumed to be vision capable)***
 
 VivaAI uses LM Studio's native REST API for model loading/unloading and its OpenAI-compatible Chat Completions endpoint for inference.
+Has been developed and tested only on CachyOS (Arch), made specifically for my lower end laptop harder so everything is a little biased.
+
+Models I've used during testing:
+- **Runner** — LFM3 1.7b (Great, consistent, quick and capable of searches.)
+- **Basic** — spark-x2.6-4b (Quick and more consistent than Qwen at the tasks I needed it for)
+- **Deep** — Qwen3.5-9b distilled from Qwen 27b (Custom finetune, smart for the size)
 
 ## Requirements
 
 - Linux desktop session (X11, or Wayland via XWayland) with Tk support.
 - Python 3.10+.
+- LM Studio 1-3 models downloaded (3 is intended, 2 would work fine too).
 - LM Studio with its local API server enabled.
-- LM Studio version supporting `/api/v1/models/load` and `/api/v1/models/unload` (LM Studio 0.4.0+ recommended).
+- LM Studio version supporting `/api/v1/models/load` and `/api/v1/models/unload` (LM Studio 0.4.0+ recommended, not tested on Bionic).
 
 Install Tkinter if missing (Arch shown; Debian/Ubuntu: `python3-tk`):
 
@@ -25,11 +39,11 @@ sudo pacman -S tk
 
 ## Setup
 
-1. Clone or extract the project to a permanent folder.
+1. Clone or extract the project to a permanent folder (if you want to add the launch script as a keybind).
 2. Make the launcher executable: `chmod +x assistant.sh`
 3. Start the LM Studio local API server, normally at `http://localhost:1234`.
-4. On first run a `config.json` is created (it is git-ignored, so your model IDs, API token and prompts stay private; see `config.example.json` for the defaults). Open the popup's Settings (Right Alt + ,) and enter the exact model IDs shown by LM Studio for Runner, Basic and Deep.
-5. Run `./assistant.sh`.
+4. On first run a `config.json` is created (see `config.example.json` for the defaults). Open the popup's Settings (Right Alt + ,) and enter the exact model IDs shown by LM Studio for your Runner, Basic and Deep models (model IDs can be found in the library tab under the "LLM" section).
+5. Run `./assistant.sh` (first-time launch is a setup, I recommend that you launch it via terminal)
 
 No pip packages are required; this uses Python's standard library and Tkinter.
 
@@ -54,7 +68,7 @@ The shortcut works while the assistant window is focused; it is not a system-wid
 ## Images / vision
 
 Pasting an image attaches it to your prompt. Any request with an image skips Runner's
-routing and goes straight to **Deep**, since it is the only vision-capable model. Deep must
+routing and goes straight to **Deep**, since it is the assumed vision-capable model. Deep must
 be a vision model in LM Studio (e.g. one with its mmproj/vision files). Up to 4 images per
 prompt, 20 MB each. Images are sent as base64 data URLs in the standard chat-completions
 `image_url` format. Image-only prompts are allowed ("Describe the attached image." is used).
@@ -85,9 +99,7 @@ in `config.json`:
 }
 ```
 
-Tick **Runner** to let the lightweight model use a tool too (off by default, since small models are
-unreliable at tool calling; the router prompt may need a tweak so it still returns its JSON after a
-search). Access changes apply immediately. Models must support tool calling in LM Studio.
+Tick **Runner** to let the lightweight model use a tool too (off by default, smaller models can be unreliable but I suggest you try it out with your model first). Access changes apply immediately. Models must support tool calling in LM Studio.
 `max_rounds` caps tool calls per answer; after that the model must answer with what it has.
 To save context, lower `max_results`, `snippet_chars`, `max_chars` or `max_result_chars`.
 
@@ -103,7 +115,7 @@ read-only tools exist; there is no shell or file access.
 ## Text-to-speech (Kokoro)
 
 Replies can be read aloud with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), running
-inside the app on the **CPU** (so it does not compete with the LLMs for VRAM). One-time setup:
+inside the app on the **CPU** (so it does not compete with the LLMs for VRAM). Also I recommend searching up Kokoro voice IDs if you want to change to a different one (personally I use af_aoede). One-time setup:
 
 ```bash
 ./setup_tts.sh          # full-quality model (~330 MB); or: ./setup_tts.sh fp16 / int8 (smaller)
@@ -140,12 +152,15 @@ Only model instances created and tracked by this process are unloaded. Separatel
 
 ## Notes / limitations
 
-- The popup is always-on-top and appears whenever `assistant.sh` is run. A global keyboard shortcut is not registered automatically; configure one in your desktop environment to run this launcher.
+- The popup is always-on-top and appears whenever `assistant.sh` is run. A global keyboard shortcut does not come included; configure one in your desktop environment to run this launcher. I placed mine on the Copilot button but that requires a little more setup, just search up how to remap your Copilot button if you haven't.
 - Each request is independent: there is no conversation memory (keeps context small, esp. with images).
 - Web access is limited to the two tools above; there is no JavaScript rendering, so pages that need it return no text.
+- There is a currently limited number of tools (only two), but you could add as many as you want to IF you want to.
 - Routing quality depends on Runner's instruction-following. If its JSON is malformed, VivaAI safely displays the raw response.
-- Model switching can take time. Use context lengths appropriate for your available RAM/VRAM.
-- LM Studio must already be running; the launcher does not start it.
+- It is strongly recommended that you tweak the config and adjust to your models. Consistency, model switching and etc depends solely on your routing prompt.
+- LM Studio must already be running in the background; the launcher does not start it.
+
+In the future there will be more tools revolving around local files and a RAG-like system. This is being developed solely for my usecase, distro and hardware.
 
 ## Layout
 
