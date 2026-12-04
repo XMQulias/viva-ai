@@ -1,0 +1,53 @@
+{
+  "lm_studio": {
+    "base_url": "http://localhost:1234",
+    "api_token": "",
+    "timeout_seconds": 300
+  },
+  "models": {
+    "runner": "",
+    "basic": "",
+    "deep": ""
+  },
+  "model_options": {
+    "context_length": 8192,
+    "temperature": 0.7,
+    "max_tokens": 2048,
+    "flash_attention": true
+  },
+  "routing": {
+    "enabled": true,
+    "unload_runner_during_delegation": true,
+    "restore_runner_after_request": true
+  },
+  "prompts": {
+    "shared_system": "",
+    "runner_system": "",
+    "router": "You are the routing layer of a local assistant. Decide whether to answer the user's request yourself or hand it to a stronger model.\n- Answer it yourself: greetings, simple questions, short factual replies, quick rewrites.\n- Delegate to \"basic\": explanations, summaries, simple research, moderate reasoning.\n- Delegate to \"deep\": heavy research, difficult reasoning, coding, or anything involving images.\nDo not delegate just because a request is long. Be concise and do not overthink.\nReply with ONLY valid JSON in one of these two forms:\n{\"action\":\"answer\",\"response\":\"your answer\"}\n{\"action\":\"delegate\",\"target\":\"basic\" or \"deep\",\"thinking\":\"a short user-facing status message\"}",
+    "basic_system": "You are the Basic model of a local assistant. Handle general questions, explanations, summaries and moderate reasoning. Be clear and practical.",
+    "deep_system": "You are the Deep model of a local assistant. Handle difficult reasoning, coding, image-based requests and complex research. Be thorough and explain important trade-offs."
+  },
+  "tools": {
+    "max_rounds": 4,
+    "max_result_chars": 4000,
+    "access": {},
+    "settings": {}
+  },
+  "tts": {
+    "enabled": false,
+    "auto_speak": true,
+    "stop_on_close": true,
+    "voice": "af_heart",
+    "speed": 1.0,
+    "volume": 1.0,
+    "lang": "auto",
+    "player": "auto",
+    "model_path": "models/kokoro/kokoro-v1.0.onnx",
+    "voices_path": "models/kokoro/voices-v1.0.bin"
+  },
+  "ui": {
+    "always_on_top": true,
+    "theme": "black",
+    "accent": "#0000FF"
+  }
+}
