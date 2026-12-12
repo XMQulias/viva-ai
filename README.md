@@ -1,8 +1,7 @@
-# VivaAI
-
 <img width="1920" height="1200" alt="image" src="https://github.com/user-attachments/assets/3c0dea39-f8a5-4473-9048-9288c94f6932" />
 <img width="832" height="553" alt="image" src="https://github.com/user-attachments/assets/f48e010a-58c2-4c78-82ff-741dd0216257" />
-<img width="773" height="202" alt="image" src="https://github.com/user-attachments/assets/9b7f5d55-398f-4dc4-9530-6cd6bd4daa25" />
+<img width="1920" height="1200" alt="Screenshot_20261212_095642" src="https://github.com/user-attachments/assets/831618ec-3e4d-4eef-864d-09389b288c23" />
+(In the image above, a 4b model was used as Basic.)
 
 # VivaAI
 
