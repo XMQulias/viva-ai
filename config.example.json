@@ -10,9 +10,9 @@
     "deep": ""
   },
   "model_options": {
-    "context_length": 8192,
-    "temperature": 0.7,
-    "max_tokens": 2048,
+    "context_length": 10192,
+    "temperature": 0.3,
+    "max_tokens": 4096,
     "flash_attention": true
   },
   "routing": {
@@ -21,23 +21,85 @@
     "restore_runner_after_request": true
   },
   "prompts": {
-    "shared_system": "",
-    "runner_system": "",
+    "shared_system": "Your name is Viva, a local AI assistant running on a personal Linux computer.\n",
+    "runner_system": "When asked to create or check files, notes or reminders: Always delegate to Basic.",
     "router": "You are the routing layer of a local assistant. Decide whether to answer the user's request yourself or hand it to a stronger model.\n- Answer it yourself: greetings, simple questions, short factual replies, quick rewrites.\n- Delegate to \"basic\": explanations, summaries, simple research, moderate reasoning.\n- Delegate to \"deep\": heavy research, difficult reasoning, coding, or anything involving images.\nDo not delegate just because a request is long. Be concise and do not overthink.\nReply with ONLY valid JSON in one of these two forms:\n{\"action\":\"answer\",\"response\":\"your answer\"}\n{\"action\":\"delegate\",\"target\":\"basic\" or \"deep\",\"thinking\":\"a short user-facing status message\"}",
-    "basic_system": "You are the Basic model of a local assistant. Handle general questions, explanations, summaries and moderate reasoning. Be clear and practical.",
-    "deep_system": "You are the Deep model of a local assistant. Handle difficult reasoning, coding, image-based requests and complex research. Be thorough and explain important trade-offs."
+    "basic_system": "Be clear and concise.",
+    "deep_system": "Be clear and concise."
   },
   "tools": {
-    "max_rounds": 4,
+    "max_rounds": 6,
     "max_result_chars": 4000,
-    "access": {},
-    "settings": {}
+    "access": {
+      "fetch_page": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      },
+      "web_search": {
+        "runner": true,
+        "basic": true,
+        "deep": true
+      },
+      "open_workspace": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      }
+    },
+    "settings": {
+      "fetch_page": {
+        "max_chars": 3000,
+        "timeout_seconds": 15
+      },
+      "web_search": {
+        "max_results": 5,
+        "snippet_chars": 250,
+        "region": "wt-wt",
+        "safesearch": "moderate",
+        "timeout_seconds": 15
+      },
+      "open_workspace": {
+        "folder": "workspace",
+        "max_read_chars": 3500,
+        "max_write_kb": 256,
+        "max_list": 40
+      }
+    }
+  },
+  "commands": {
+    "ws": {
+      "triggers": "/ws",
+      "model": "basic"
+    },
+    "mem": {
+      "triggers": "/mem"
+    },
+    "nomem": {
+      "triggers": "/nomem"
+    },
+    "forget": {
+      "triggers": "/forget"
+    }
+  },
+  "memory": {
+    "default_on": false,
+    "max_turns": 10,
+    "max_chars": 6000
+  },
+  "updates": {
+    "enabled": true,
+    "verify_import": true,
+    "folder": "updates",
+    "keep_backups": 5,
+    "on_modified": "overwrite",
+    "protect": ""
   },
   "tts": {
     "enabled": false,
     "auto_speak": true,
     "stop_on_close": true,
-    "voice": "af_heart",
+    "voice": "af_aoede",
     "speed": 1.0,
     "volume": 1.0,
     "lang": "auto",

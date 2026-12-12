@@ -1,0 +1,126 @@
+VIVAAI NUTSHELL  (read this first in a new chat; keep it current; README.md is the user-facing doc)
+================================================================================================
+
+WHAT IT IS
+  VivaAI 0.0.8alpha: a fully local, Copilot-style popup assistant for Linux (CachyOS), pure Python
+  stdlib + Tkinter. It talks to LM Studio's local server and routes each request between three
+  models: Runner (small, always loaded, answers or routes), Basic (general), Deep (coding, hard
+  reasoning, the only vision model). Core goal: sidestep the limits of small local models with
+  code and tricks (tiny prompts, gated tools, clean restarts), not with bigger models.
+
+WORKING RULES FROM THE USER (this is a monitored project: performance/efficiency decide if Claude stays)
+  1. Don't waste time testing: one or two quick, short checks are fine. (Suite runs in ~1 s.)
+  2. Code must be tidy and readable; comment wherever it helps a future reader.
+  3. Keep THIS file current (what the project is, what each script does, decisions).
+  4. Everything must be configurable/customizable in Settings.
+  5. Be efficient; be honest about what was and wasn't verified.
+  The user usually discusses design first ("just talking") and says when to build.
+
+RUN / TEST
+  ./assistant.sh                                   launches the popup (uses ./.venv if setup_tts.sh made one)
+  python3 -m unittest discover -s tests -t .       all tests (no LM Studio needed; FakeClient in tests/test_core.py)
+  Sandbox tips: tkinter is not preinstalled -> `apt-get update && apt-get install -y python3-tk`; UI checks
+  run headless with `xvfb-run -a python3 script.py` (set PYTHONPATH=. ; patch ui.Orchestrator with a FakeClient).
+
+STARTUP + UPDATES (app/main.py -> app/updater.py)
+  main() loads config, calls updater.startup() BEFORE importing tkinter/ui. If a package in updates/ was installed it
+  os.execv()s itself (-m app.main) so the new code loads (env VIVAAI_RESTARTED stops loops). The restarted process
+  reads updates/notice.txt and the UI shows it in the status bar once. A broken updater can never block startup.
+  Package = zip with manifest.json (versions, notes, per-file sha256/old_sha256/mode, deletions) + files/<path>
+  (WHOLE files, not diffs: no fuzzy patching). Install order is by version: from_version must equal the installed one
+  (read from disk), chains are applied in one pass, stale ones archived to updates/applied/, failures to updates/failed/.
+  Install = verify hashes -> safe-path/protected check -> compile every .py -> backup to updates/backups/ -> atomic
+  replace (temp file + rename; assistant.sh may be replaced while running) -> version check -> subprocess test-import
+  of app.main + app.ui -> on ANY failure restore the backup. Never touched: config.json, workspace/, models/, .venv/,
+  .git/, updates/ (+ updates.protect). No signatures (documented in README). CLI: python3 -m app.updater
+  --check | --apply | --rollback.
+
+REQUEST FLOW (app/orchestrator.py, Orchestrator.ask, one request at a time under a lock)
+  1. commands.parse() strips leading /commands -> (request, Options).
+  2. Command-only prompt (e.g. "/mem") -> applied locally, returns Reply(notice=True): status line, no model.
+  3. Model choice: images -> Deep; else a command's role (/ws -> Basic); else Runner routes (JSON answer/delegate).
+  4. Pre-opened tool groups (/ws opens the workspace) are validated BEFORE any state changes.
+  5. Session memory commands applied; history = memory.messages() if memory is on.
+  6. _delegate swaps models (unload Runner, load target, answer, unload, reload Runner) -> _completion.
+  7. _completion = chat + tool loop (max_rounds). Gateway call => restart (see below). Reply gets tags; the
+     exchange is stored in memory (request without commands + final answer text only).
+
+KEY DESIGN IDEAS (and why)
+  * Gated tool groups ("gateway pattern"): models see ONE tiny tool (open_workspace). Calling it restarts the
+    request from scratch with the file tools added + a listing note in the system prompt. The model never sees its
+    tools change, doesn't carry its old reasoning, round budget resets, earlier tool RESULTS are carried over
+    (capped at 6000 chars). The gateway is not offered again. Next request starts locked.
+  * Workspace sandbox: folder is configurable; every path is resolved (symlinks too) and must stay inside it.
+    Small-model path habits are accepted ("/x", "./x", "workspace/x"). No execution tool exists, on purpose.
+    delete_file removes files and EMPTY folders only (deliberate; one-line change if recursive is wanted).
+  * Commands are stackable, any order, parsing stops at the first non-command word; triggers/aliases and the
+    /ws target model are editable in Settings. New command = one class + one entry in COMMANDS (commands.py).
+  * Session memory is sticky once switched on, RAM-only, capped (max_turns/max_chars), "on by default" setting.
+    For Runner's router call the history is shown in the router's JSON format so small models keep emitting JSON.
+  * Router instructions about files are added IN CODE (Tool.router_hint), not in the editable prompt, because
+    config.json stores copies of all prompts and existing installs would never get a changed default.
+
+FILES
+  make_update.py                BUILDS update packages: python3 make_update.py OLD NEW -m "notes" (folders or zips)
+  assistant.sh / setup_tts.sh   launcher / one-time Kokoro TTS setup (creates .venv, downloads models/)
+  config.example.json           shareable defaults; MUST equal config.DEFAULTS (tests/test_repo.py checks it).
+                                Regenerate: json.dumps(DEFAULTS, indent=2, ensure_ascii=False) + "\n"
+  config.json                   the user's private config (git-ignored). Created on first run.
+  README.md / NUTSHELL.txt      user docs / this file (a test checks that every script is listed here)
+  app/__init__.py               __app_name__, __version__ (tests pin the version string)
+  app/main.py                   entry point: load config, check for updates (may restart), create Tk root + AssistantUI
+  app/updater.py                installs update packages at startup + rollback/--check CLI (stdlib only, no app imports)
+  app/config.py                 DEFAULTS, load/save/merge of config.json (user values override defaults)
+  app/lmstudio.py               LM Studio REST client (load/unload models, chat completions with tools)
+  app/orchestrator.py           routing, model swapping, tool loop + gateway restart, commands/memory glue
+  app/commands.py               /ws /mem /nomem /forget: Command classes, Options, CommandRegistry (parse/validate)
+  app/memory.py                 SessionMemory (RAM only, capped, router-format option)
+  app/attachments.py            image attachment model (type sniffing, size limits, data URL)
+  app/clipboard.py              reads clipboard images (libX11 via ctypes; wl-paste/xclip fallbacks)
+  app/tts.py                    Kokoro text-to-speech (CPU): text cleanup, chunking, playback
+  app/ui.py                     Tk UI: prompt box, status line, response windows, Settings (generated from the
+                                tool and command registries), hotkeys. Worker threads only post events to a queue.
+  app/tools/__init__.py         ToolRegistry: discovery, per-role access, gated groups, settings, run()
+  app/tools/base.py             Tool base class (+ group/unlocks/hint/router_hint for gating)
+  app/tools/_http.py            safe HTTP helper (blocks private/LAN addresses)
+  app/tools/web_search.py       DuckDuckGo search (scrapes HTML; fix here if DDG changes)
+  app/tools/fetch_page.py       URL -> trimmed readable text, paged with `start`
+  app/tools/workspace.py        open_workspace gateway + list_files / read_file / write_file / delete_file
+  tests/test_core.py            FakeClient, routing, images, thinking-strip       tests/test_tools.py   tools + loop
+  tests/test_workspace.py       path safety, file tools, gating, restart flow     tests/test_session.py commands + memory
+  tests/test_updater.py         make_update + updater (install, chain, safety, rollback)
+  tests/test_tts.py             speech helpers                                    tests/test_repo.py    repo hygiene
+
+DELIVERY WORKFLOW (how Claude ships changes from now on)
+  1. Keep the previous delivered tree (or its zip) as OLD. Make the changes in NEW. BUMP __version__ in app/__init__.py
+     (+ README header, test_repo pin, this file): versions order the updates, equal versions cannot be packaged.
+  2. python3 make_update.py OLD NEW -m "short notes"   -> VivaAI_update_<from>_to_<to>.zip (only changed files).
+  3. Deliver that zip: the user drops it into updates/ and starts the app. Deliver a full project zip only when asked
+     (or for a fresh install). The user's installed version must equal <from>; check what they run (--version) if unsure.
+  4. A package never touches config.json/workspace/etc., so new config keys must be safe with old config.json files:
+     read them with defaults (see memory.py / updater.settings) and keep config.example.json == DEFAULTS.
+
+GOTCHAS
+  * Anything in an update package must pass the updater's checks: safe relative normalised paths ('./x' is rejected), valid
+    Python, and the app must import in a fresh interpreter. Test the real flow with xvfb-run + `python -m app.main`.
+  * Settings UI is generated: tools via registry.configurable() (group members hidden; they follow their gateway's
+    access + settings); commands via commands.commands. New tools/commands show up with no UI code.
+  * Tool/command settings are typed from their `defaults` (tools cast to the default's type; command values are text).
+  * Tk is not thread-safe: never touch widgets from worker threads (use _post/_events).
+  * Memory "on at startup" is read at launch; limits and triggers apply immediately after Save.
+  * max_tokens (default 2048) caps one model output: long file writes must use write_file(append=true) in parts.
+  * LM Studio must already be running; models must support tool calling to use any tool.
+
+CHANGELOG (decisions in order)
+  1. Workspace: sandboxed folder, gateway tool + clean-restart design (user's idea: reprompt instead of mid-answer change).
+  2. /ws command (skip Runner -> Basic, workspace pre-opened); session memory with /mem /nomem /forget, stackable
+     commands, configurable triggers, "memory on by default" setting, memory indicator on the status line.
+  3. Update system (this file's STARTUP + UPDATES section): zip packages with manifest, backups, auto-rollback, restart.
+     Version bumped 0.0.7alpha -> 0.0.8alpha as the baseline for update chains (the first build with an updater is
+     installed by extracting the full zip over the old folder; config.json is not in the zip, so it is preserved).
+
+IDEAS NOT BUILT (ask before doing)
+  replace_text file tool (exact-match edits; error-prone for small models) / recursive delete / "open workspace folder"
+  button in Settings / text-command fallback for models without native tool calling / /help command /
+  persistent (on-disk) memory / Settings buttons for rollback or "check now" / signed update packages / delta (diff)
+  packages if full-file packages ever get too big.

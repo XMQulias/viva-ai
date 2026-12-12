@@ -21,6 +21,18 @@ class Tool:
     defaults: dict = {}                 # Tunable settings; the types here are used by Settings.
     setting_help: dict = {}             # Optional short help text per setting key.
 
+    # ---- gated tool groups ("gateway" pattern) ----------------------------------------
+    # A group of tools stays hidden (costs the model no context) until the model calls the
+    # group's gateway tool. Then the request is restarted from scratch with the group's tools
+    # added, so the model never sees its tool list change mid-answer (see Orchestrator).
+    group = None        # Member tool: name of the group it belongs to; hidden until unlocked.
+                        # Members take their per-role access and settings from the gateway.
+    unlocks = None      # Gateway tool: name of the group it opens. run() returns a short
+                        # note that is added to the system prompt of the restarted request.
+    hint = ""           # Optional few words shown after the tool's name in the system prompt.
+    router_hint = ""    # Gateway only: a line for Runner's routing prompt, used when Runner
+                        # lacks the gateway but Basic/Deep have it (so it delegates correctly).
+
     def run(self, args: dict, settings: dict) -> str:
         """Do the work and return plain text for the model. Raise ToolError on failure.
         `settings` is `defaults` overridden by config.json -> tools -> settings -> <name>."""

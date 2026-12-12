@@ -21,7 +21,7 @@ from tkinter import messagebox
 
 from . import __app_name__, __version__, clipboard
 from .attachments import ImageAttachment
-from .config import save_config
+from .config import DEFAULTS, save_config
 from .lmstudio import LMStudio
 from .orchestrator import Orchestrator, VISION_ROLE
 from .tts import Speaker
@@ -48,8 +48,9 @@ def flat_button(parent, text, command, primary=False, font=None):
 
 
 class AssistantUI:
-    def __init__(self, root, config):
+    def __init__(self, root, config, notice=""):
         self.root, self.config = root, config
+        self._notice = notice  # e.g. "Updated 0.0.8alpha → 0.0.9alpha"; shown once the app is ready.
         self.accent = config["ui"].get("accent", "#0000FF")
         self.topmost = bool(config["ui"].get("always_on_top", True))
         self.orchestrator = Orchestrator(config)
@@ -259,6 +260,11 @@ class AssistantUI:
         self.status.config(text=text[:110])
         self._flash_job = self.root.after(ms, self._restore_status)
 
+    def _idle_line(self):
+        """Idle status text, with the session-memory state appended while memory is on."""
+        memory = self.orchestrator.memory.status_text()
+        return (self._idle_status + (f"  ·  {memory}" if memory else ""))[:110]
+
     def _restore_status(self):
         self._flash_job = None
         if self._closing:
@@ -266,7 +272,7 @@ class AssistantUI:
         if self.busy:
             self.status.config(text="Working…")
         else:
-            self.status.config(text=self._attachment_status() or self._idle_status[:110])
+            self.status.config(text=self._attachment_status() or self._idle_line())
 
     def _attachment_status(self):
         n = len(self.attachments)
@@ -360,7 +366,7 @@ class AssistantUI:
                 chip.bind("<Enter>", lambda _e, c=chip: c.config(fg=ERROR))
                 chip.bind("<Leave>", lambda _e, c=chip: c.config(fg=FG))
         if not self.busy:
-            self.status.config(text=self._attachment_status() or self._idle_status[:110])
+            self.status.config(text=self._attachment_status() or self._idle_line())
 
     # ---- background work --------------------------------------------------
 
@@ -381,14 +387,17 @@ class AssistantUI:
     def _startup(self):
         try:
             self.orchestrator.startup()
-            self._post("ready", "Ready · Runner loaded")
+            text = "Ready · Runner loaded"
         except Exception as exc:
-            self._post("ready", ("Startup error: " + str(exc)).replace("\n", " "))
+            text = "Startup error: " + str(exc)
+        if self._notice:
+            text += f"  ·  {self._notice}"
+        self._post("ready", text.replace("\n", " "))
 
     def _on_ready(self, text):
         self._idle_status = text
         if not self.busy:
-            self.status.config(text=self._attachment_status() or text[:110])
+            self.status.config(text=self._attachment_status() or self._idle_line())
 
     def _on_status(self, text):
         if self.busy:
@@ -425,13 +434,16 @@ class AssistantUI:
 
     def _finish(self):
         self.busy = False
-        self.status.config(text=self._attachment_status() or "Ready")
         self._idle_status = "Ready"
+        self.status.config(text=self._attachment_status() or self._idle_line())
 
     def _on_answer(self, payload):
         prompt, images, reply = payload
         self._finish()
-        self.show_response(prompt, images, reply.text, model=reply.model)
+        if reply.notice:  # Only commands were typed (e.g. /mem): no model, no window.
+            self.flash(reply.text)
+            return
+        self.show_response(prompt, images, reply.text, model=reply.model, tags=reply.tags)
         if self.speaker.settings()["auto_speak"]:
             self._speak(reply.text, self._latest_response)  # No-op unless TTS is enabled
 
@@ -443,7 +455,7 @@ class AssistantUI:
 
     # ---- response window --------------------------------------------------
 
-    def show_response(self, prompt, images, text, model=None, error=False):
+    def show_response(self, prompt, images, text, model=None, error=False, tags=()):
         win = tk.Toplevel(self.root)
         self._latest_response = win
         win.title(f"{__app_name__} response")
@@ -481,7 +493,7 @@ class AssistantUI:
         for i, image in enumerate(images):
             box.insert("end", f"  [image {i + 1} · {image.describe()}]\n", "muted")
         if model:
-            box.insert("end", f"  via {model.title()}\n", "muted")
+            box.insert("end", f"  via {model.title()}" + "".join(f" · {t}" for t in tags) + "\n", "muted")
         box.insert("end", "\n")
         box.insert("end", text, "error" if error else "")
         box.config(state="disabled")
@@ -617,7 +629,7 @@ class AssistantUI:
         section("Tools: which model may use which tool")
         field("Max tool rounds per answer", "tool_rounds", self.config["tools"].get("max_rounds", 4))
         access_vars = {}
-        for tool in registry.tools.values():
+        for tool in registry.configurable():
             tk.Label(inner, text=f"{tool.name}: {tool.description}", bg=BG, fg=FG, font=self.small,
                      wraplength=600, justify="left").pack(anchor="w", padx=16, pady=(12, 2))
             row = tk.Frame(inner, bg=BG)
@@ -633,6 +645,46 @@ class AssistantUI:
                 hint = tool.setting_help.get(key)
                 field(f"{tool.name}: {key}" + (f"  ({hint})" if hint else ""),
                       f"tool:{tool.name}:{key}", current[key])
+        # ---- Session memory (RAM only, cleared when the app closes). Limits apply at once;
+        # the "on at startup" box is read when the app starts.
+        memory = self.orchestrator.memory
+        mem_cfg = memory.settings()
+        commands = self.orchestrator.commands
+        mem_trigger = commands.trigger_for("mem") or "/mem"
+        section("Session memory")
+        mem_default = tk.BooleanVar(value=bool(mem_cfg["default_on"]))
+        tk.Checkbutton(inner, text=f"Start every session with memory on (otherwise type {mem_trigger})",
+                       variable=mem_default, bg=BG, fg=FG, selectcolor="#222222",
+                       activebackground=BG, activeforeground=FG, highlightthickness=0, bd=0,
+                       font=self.small).pack(anchor="w", padx=16)
+        field("Most exchanges remembered (oldest are dropped first)", "mem_turns", mem_cfg["max_turns"])
+        field("Most characters remembered (about 4 per token; keep well below the context length)",
+              "mem_chars", mem_cfg["max_chars"])
+        # ---- Commands: generated from the registry, so a new command class appears here too.
+        section("Commands: typed at the start of a prompt, can be combined (e.g. /ws /mem ...)")
+        for command in commands.commands:
+            tk.Label(inner, text=f"{command.name}: {command.description}", bg=BG, fg=FG,
+                     font=self.small, wraplength=600, justify="left").pack(anchor="w", padx=16, pady=(12, 2))
+            current = commands.settings_for(command)
+            for key in command.defaults:
+                hint = command.setting_help.get(key)
+                field(f"{command.name}: {key}" + (f"  ({hint})" if hint else ""),
+                      f"cmd:{command.name}:{key}", current[key])
+        # ---- Updates: packages in this folder are installed when the app starts (app/updater.py).
+        upd_cfg = {**DEFAULTS["updates"], **self.config.get("updates", {})}
+        section("Updates (installed at startup from a folder; applies at the next start)")
+        upd_on = tk.BooleanVar(value=bool(upd_cfg["enabled"]))
+        upd_verify = tk.BooleanVar(value=bool(upd_cfg["verify_import"]))
+        for var, text in ((upd_on, "Install update packages found in the folder when the app starts"),
+                          (upd_verify, "After installing, test-start the app and undo the update if it fails")):
+            tk.Checkbutton(inner, text=text, variable=var, bg=BG, fg=FG, selectcolor="#222222",
+                           activebackground=BG, activeforeground=FG, highlightthickness=0, bd=0,
+                           font=self.small).pack(anchor="w", padx=16)
+        field("Updates folder (relative to the project, or absolute)", "upd_folder", upd_cfg["folder"])
+        field("Backups to keep (one per installed update)", "upd_backups", upd_cfg["keep_backups"])
+        field("If a file was edited locally: overwrite (backup kept) or skip (refuse the update)",
+              "upd_modified", upd_cfg["on_modified"])
+        field("Extra protected paths the updater may never touch (comma-separated)", "upd_protect", upd_cfg["protect"])
         # ---- Text-to-speech (Kokoro). "Test voice" speaks using the values typed below.
         section("Text-to-speech (Kokoro, runs on the CPU)")
         tts = self.speaker.settings()
@@ -680,6 +732,21 @@ class AssistantUI:
                 max_tokens = int(fields["max_tokens"].get())
                 if context < 512 or max_tokens < 1:
                     raise ValueError("Context length must be at least 512 and max tokens at least 1.")
+                memory_cfg = {"default_on": bool(mem_default.get()),
+                              "max_turns": int(fields["mem_turns"].get()),
+                              "max_chars": int(fields["mem_chars"].get())}
+                if memory_cfg["max_turns"] < 1 or memory_cfg["max_chars"] < 200:
+                    raise ValueError("Memory must keep at least 1 exchange and 200 characters.")
+                updates_cfg = {"enabled": bool(upd_on.get()), "verify_import": bool(upd_verify.get()),
+                               "folder": fields["upd_folder"].get().strip() or "updates",
+                               "keep_backups": int(fields["upd_backups"].get()),
+                               "on_modified": fields["upd_modified"].get().strip().lower(),
+                               "protect": fields["upd_protect"].get().strip()}
+                if updates_cfg["keep_backups"] < 1 or updates_cfg["on_modified"] not in ("overwrite", "skip"):
+                    raise ValueError("Keep at least 1 backup, and answer 'overwrite' or 'skip' for edited files.")
+                command_cfg = {c.name: {key: fields[f"cmd:{c.name}:{key}"].get().strip()
+                                        for key in c.defaults} for c in commands.commands}
+                commands.validate(command_cfg)  # Raises ValueError with a readable message.
                 self.config["lm_studio"]["base_url"] = fields["url"].get().strip()
                 self.config["lm_studio"]["api_token"] = fields["token"].get().strip()
                 for role in ("runner", "basic", "deep"):
@@ -688,10 +755,13 @@ class AssistantUI:
                     context_length=context, temperature=temperature, max_tokens=max_tokens)
                 for key in ("shared_system", "runner_system", "router", "basic_system", "deep_system"):
                     self.config["prompts"][key] = fields[key].get("1.0", "end-1c")
+                self.config["memory"] = memory_cfg
+                self.config["commands"] = command_cfg
+                self.config["updates"] = updates_cfg
                 # Tools: cast each setting back to the type of the tool's default.
                 tools_cfg = self.config.setdefault("tools", {})
                 tools_cfg["max_rounds"] = max(0, int(fields["tool_rounds"].get()))
-                for tool in registry.tools.values():
+                for tool in registry.configurable():
                     access = tools_cfg.setdefault("access", {}).setdefault(tool.name, {})
                     for role in ROLES:
                         access[role] = bool(access_vars[(tool.name, role)].get())
@@ -713,8 +783,10 @@ class AssistantUI:
             except (ValueError, OSError) as exc:
                 messagebox.showerror("Invalid setting", str(exc), parent=win)
                 return
-            messagebox.showinfo("Settings", "Saved. Tool changes apply now; restart the assistant to apply model changes.",
-                                parent=win)
+            messagebox.showinfo(
+                "Settings",
+                "Saved. Tool, command and memory-limit changes apply now; restart the assistant "
+                "to apply model changes and the memory start-up default.", parent=win)
             win.destroy()
 
         def test():

@@ -33,6 +33,14 @@ DEFAULTS = {
     # access: {tool: {role: bool}}; settings: {tool: {key: value}}. Anything missing falls
     # back to each tool's own defaults (see app/tools/).
     "tools": {"max_rounds": 4, "max_result_chars": 4000, "access": {}, "settings": {}},
+    # Prompt commands (/ws, /mem, ...). Only your overrides are stored here: {name: {key: text}};
+    # defaults live with each command in app/commands.py.
+    "commands": {},
+    # Session memory: recent exchanges kept in RAM until the app closes (see app/memory.py).
+    "memory": {"default_on": False, "max_turns": 10, "max_chars": 6000},
+    # Updates: packages dropped in this folder are installed at startup (see app/updater.py).
+    "updates": {"enabled": True, "folder": "updates", "keep_backups": 5,
+                "on_modified": "overwrite", "verify_import": True, "protect": ""},
     # Text-to-speech (Kokoro, in-process). Paths are relative to the project folder.
     "tts": {
         "enabled": False, "auto_speak": True, "stop_on_close": True,

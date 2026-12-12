@@ -91,7 +91,8 @@ class ParsingTests(unittest.TestCase):
 class RegistryAndLoopTests(unittest.TestCase):
     def test_discovery_and_default_access(self):
         reg = ToolRegistry(tools_cfg())
-        self.assertEqual(set(reg.tools), {"web_search", "fetch_page"})
+        self.assertEqual(set(reg.tools), {"web_search", "fetch_page", "open_workspace", "list_files",
+                                          "read_file", "write_file", "delete_file"})
         self.assertFalse(reg.allowed("runner", "web_search"))      # opt-in for Runner
         self.assertTrue(reg.allowed("basic", "web_search") and reg.allowed("deep", "fetch_page"))
 
