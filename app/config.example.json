@@ -1,0 +1,290 @@
+{
+  "lm_studio": {
+    "base_url": "http://localhost:1234",
+    "api_token": "",
+    "timeout_seconds": 300
+  },
+  "models": {
+    "runner": "",
+    "basic": "",
+    "deep": ""
+  },
+  "model_options": {
+    "context_length": 16384,
+    "temperature": 0.2,
+    "max_tokens": 6412,
+    "flash_attention": true
+  },
+  "routing": {
+    "enabled": true,
+    "unload_runner_during_delegation": true,
+    "restore_runner_after_request": true
+  },
+  "prompts": {
+    "shared_system": "You are Viva, a personal AI assistant running on Linux. If you are ever uncertain or need clarification, ask the user.",
+    "runner_system": "Avoid thinking too much.",
+    "router": "You are the routing layer of a local assistant. Decide whether to answer the user's request yourself or hand it to a stronger model.\n- Answer it yourself: greetings, simple questions, short factual replies, quick rewrites.\n- Delegate to \"basic\": explanations, summaries, simple research, moderate reasoning.\n- Delegate to \"deep\": heavy research, difficult reasoning, coding, or anything involving images.\nDo not delegate just because a request is long. Be concise and do not overthink.\nReply with ONLY valid JSON in one of these two forms:\n{\"action\":\"answer\",\"response\":\"your answer\"}\n{\"action\":\"delegate\",\"target\":\"basic\" or \"deep\",\"thinking\":\"a short user-facing status message\"}",
+    "basic_system": "You are the Basic model of Viva. Be clear and concise.",
+    "deep_system": "You are the Deep model of Viva. Be clear and concise."
+  },
+  "tools": {
+    "max_rounds": 16,
+    "max_result_chars": 4000,
+    "access": {
+      "open_tools": {
+        "runner": true,
+        "basic": false,
+        "deep": false
+      },
+      "open_browser": {
+        "runner": false,
+        "basic": false,
+        "deep": false
+      },
+      "open_files": {
+        "runner": false,
+        "basic": false,
+        "deep": false
+      },
+      "open_reminder_manager": {
+        "runner": false,
+        "basic": false,
+        "deep": false
+      },
+      "open_window": {
+        "runner": false,
+        "basic": false,
+        "deep": false
+      },
+      "open_scheduler": {
+        "runner": false,
+        "basic": false,
+        "deep": false
+      },
+      "fetch_page": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      },
+      "open_reminders": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      },
+      "schedule_task": {
+        "runner": false,
+        "basic": false,
+        "deep": false
+      },
+      "show_window": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      },
+      "web_search": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      },
+      "open_workspace": {
+        "runner": false,
+        "basic": true,
+        "deep": true
+      }
+    },
+    "settings": {
+      "open_tools": {
+        "enabled": 1,
+        "description": "Opens your toolbox: gives you access to every tool (web search, workspace, tasks, files, reminders, windows, scheduling).",
+        "target": "basic",
+        "opens": ""
+      },
+      "open_browser": {
+        "enabled": 0,
+        "description": "Opens the browser feature and gives you search capabilities.",
+        "target": "basic",
+        "opens": ""
+      },
+      "open_files": {
+        "enabled": 0,
+        "description": "Opens the file workspace so you can list, read, write and delete the user's files.",
+        "target": "basic",
+        "opens": "workspace"
+      },
+      "open_reminder_manager": {
+        "enabled": 0,
+        "description": "Opens the reminder tools so you can set, list and cancel reminders for the user.",
+        "target": "basic",
+        "opens": "reminders"
+      },
+      "open_window": {
+        "enabled": 0,
+        "description": "Opens a window on the user's screen to show a file or some text.",
+        "target": "basic",
+        "opens": ""
+      },
+      "open_scheduler": {
+        "enabled": 0,
+        "description": "Opens the scheduler so you can schedule a task for yourself to run later.",
+        "target": "basic",
+        "opens": ""
+      },
+      "fetch_page": {
+        "max_chars": 3000,
+        "timeout_seconds": 15
+      },
+      "open_reminders": {
+        "max_pending": 20,
+        "max_message_chars": 500,
+        "record_audio": 1,
+        "min_lead_s": 5
+      },
+      "schedule_task": {
+        "enabled": 0,
+        "model": "basic",
+        "allow_runner": 0,
+        "block_after_web": 1,
+        "taint_tools": "web_search,fetch_page",
+        "task_tools": "web_search,show_window",
+        "max_pending": 5,
+        "min_lead_min": 1,
+        "horizon_days": 14,
+        "max_per_day": 5,
+        "min_gap_min": 10,
+        "confirm_seconds": 15,
+        "grace_min": 30,
+        "max_prompt_chars": 600
+      },
+      "show_window": {
+        "delay_ms": 1000,
+        "max_open": 6,
+        "auto_close_s": 0,
+        "max_chars": 20000,
+        "max_width_chars": 100,
+        "max_height_lines": 35,
+        "cascade_px": 28,
+        "wrap": 1,
+        "reuse": 1,
+        "take_focus": 1
+      },
+      "web_search": {
+        "max_results": 5,
+        "snippet_chars": 250,
+        "region": "wt-wt",
+        "safesearch": "moderate",
+        "timeout_seconds": 15
+      },
+      "open_workspace": {
+        "folder": "workspace",
+        "max_read_chars": 3500,
+        "max_write_kb": 256,
+        "max_list": 40
+      }
+    }
+  },
+  "commands": {
+    "ws": {
+      "triggers": "/ws",
+      "model": "basic"
+    },
+    "mem": {
+      "triggers": "/mem"
+    },
+    "nomem": {
+      "triggers": "/nomem"
+    },
+    "forget": {
+      "triggers": "/forget"
+    },
+    "remind": {
+      "triggers": "/remind",
+      "model": "basic"
+    },
+    "reminders": {
+      "triggers": "/reminders"
+    },
+    "cancel": {
+      "triggers": "/cancel"
+    },
+    "snooze": {
+      "triggers": "/snooze"
+    },
+    "list": {
+      "triggers": "/list",
+      "max_entries": "200"
+    },
+    "show": {
+      "triggers": "/show",
+      "max_chars": "20000"
+    },
+    "write": {
+      "triggers": "/write"
+    },
+    "overwrite": {
+      "triggers": "/overwrite"
+    },
+    "move": {
+      "triggers": "/move"
+    },
+    "remove": {
+      "triggers": "/remove",
+      "recursive": "no"
+    }
+  },
+  "memory": {
+    "default_on": false,
+    "max_turns": 10,
+    "max_chars": 8000
+  },
+  "telegram": {
+    "enabled": false,
+    "bot_token": "",
+    "allowed_user_ids": []
+  },
+  "clock": {
+    "enabled": true,
+    "show_timezone": true,
+    "format": "%A %d %B %Y, %H:%M"
+  },
+  "reminders": {
+    "folder": "reminders",
+    "start_with_app": true,
+    "play_audio": true,
+    "take_focus": true,
+    "launch_app_for_tasks": true,
+    "poll_seconds": 5,
+    "auto_close_s": 0,
+    "cascade_px": 64,
+    "snooze_minutes": 10,
+    "telegram_notify": true,
+    "telegram_task_output": true,
+    "expire_after_min": 120
+  },
+  "updates": {
+    "enabled": true,
+    "verify_import": true,
+    "folder": "updates",
+    "keep_backups": 5,
+    "on_modified": "overwrite",
+    "protect": ""
+  },
+  "tts": {
+    "enabled": false,
+    "auto_speak": true,
+    "stop_on_close": true,
+    "speak_telegram": false,
+    "voice": "af_abeode",
+    "speed": 1.0,
+    "volume": 1.0,
+    "lang": "auto",
+    "player": "auto",
+    "model_path": "models/kokoro/kokoro-v1.0.onnx",
+    "voices_path": "models/kokoro/voices-v1.0.bin"
+  },
+  "ui": {
+    "always_on_top": true,
+    "theme": "black",
+    "accent": "#0000FF",
+    "live_refresh_ms": 1500
+  }
+}
